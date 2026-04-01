@@ -1,0 +1,382 @@
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg: #111;
+    --muted: #666;
+    --bg: #fff;
+    --card: #f7f7f8;
+    --border: rgba(0, 0, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #f2f2f2;
+      --muted: #a9a9a9;
+      --bg: #1e1e1e;
+      --card: #2a2a2a;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+  }
+  body {
+    margin: 0;
+    padding: 12px;
+    font: 12px/1.4 Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    color: var(--fg);
+    background: var(--bg);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+  .hint {
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 6px;
+    flex: 1;
+  }
+  body.has-selection .hint {
+    justify-content: flex-start;
+    text-align: left;
+    flex: 0;
+    margin-bottom: 10px;
+  }
+  .rows {
+    display: grid;
+    gap: 6px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+  .label {
+    color: var(--muted);
+  }
+  .value {
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .grid {
+    margin-top: 10px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .metric {
+    border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.02);
+    border-radius: 8px;
+    padding: 8px;
+    min-height: 44px;
+  }
+  .metric.span-2 {
+    grid-column: span 2;
+  }
+  @media (prefers-color-scheme: dark) {
+    .metric { background: rgba(255, 255, 255, 0.03); }
+  }
+  .k {
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 4px;
+  }
+  .v {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .hidden { display: none; }
+</style>
+
+<div id="hint" class="hint">请选择两个元素，面板会实时显示距离/差异。</div>
+
+<div id="card" class="card hidden">
+  <div class="rows">
+    <div class="row">
+      <div class="label">A</div>
+      <div id="aName" class="value"></div>
+    </div>
+    <div class="row">
+      <div class="label">B</div>
+      <div id="bName" class="value"></div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div id="distXCard" class="metric">
+      <div class="k">距离 X</div>
+      <div id="distX" class="v">—</div>
+    </div>
+    <div id="distYCard" class="metric">
+      <div class="k">距离 Y</div>
+      <div id="distY" class="v">—</div>
+    </div>
+    <div id="sizeCard" class="metric span-2">
+      <div class="k">尺寸差异</div>
+      <div id="sizeDiff" class="v">—</div>
+      <div id="sizeA" class="sub"></div>
+      <div id="sizeB" class="sub"></div>
+    </div>
+    <div id="opacityCard" class="metric span-2">
+      <div class="k">透明度差异</div>
+      <div id="opacityDiff" class="v">—</div>
+      <div id="opacityA" class="sub"></div>
+      <div id="opacityB" class="sub"></div>
+    </div>
+    <div id="rotationCard" class="metric span-2">
+      <div class="k">旋转差异</div>
+      <div id="rotationDiff" class="v">—</div>
+      <div id="rotationA" class="sub"></div>
+      <div id="rotationB" class="sub"></div>
+    </div>
+    <div id="colorCard" class="metric span-2 hidden">
+      <div class="k">颜色</div>
+      <div id="colorA" class="sub"></div>
+      <div id="colorB" class="sub"></div>
+    </div>
+    <div id="strokeCard" class="metric span-2 hidden">
+      <div class="k">描边</div>
+      <div id="strokeA" class="sub"></div>
+      <div id="strokeB" class="sub"></div>
+    </div>
+    <div id="cornerCard" class="metric span-2 hidden">
+      <div class="k">圆角</div>
+      <div id="cornerA" class="sub"></div>
+      <div id="cornerB" class="sub"></div>
+    </div>
+    <div id="fontCard" class="metric span-2 hidden">
+      <div class="k">字体属性</div>
+      <div id="fontA" class="sub"></div>
+      <div id="fontB" class="sub"></div>
+    </div>
+    <div id="effectsCard" class="metric span-2 hidden">
+      <div class="k">Effects</div>
+      <div id="effectsA" class="sub"></div>
+      <div id="effectsB" class="sub"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const bodyEl = document.body;
+  const hintEl = document.getElementById('hint');
+  const cardEl = document.getElementById('card');
+  const aNameEl = document.getElementById('aName');
+  const bNameEl = document.getElementById('bName');
+
+  const distXEl = document.getElementById('distX');
+  const distYEl = document.getElementById('distY');
+
+  const sizeDiffEl = document.getElementById('sizeDiff');
+  const sizeAEl = document.getElementById('sizeA');
+  const sizeBEl = document.getElementById('sizeB');
+
+  const opacityDiffEl = document.getElementById('opacityDiff');
+  const opacityAEl = document.getElementById('opacityA');
+  const opacityBEl = document.getElementById('opacityB');
+
+  const rotationDiffEl = document.getElementById('rotationDiff');
+  const rotationAEl = document.getElementById('rotationA');
+  const rotationBEl = document.getElementById('rotationB');
+
+  const distXCardEl = document.getElementById('distXCard');
+  const distYCardEl = document.getElementById('distYCard');
+  const sizeCardEl = document.getElementById('sizeCard');
+  const opacityCardEl = document.getElementById('opacityCard');
+  const rotationCardEl = document.getElementById('rotationCard');
+
+  const colorCardEl = document.getElementById('colorCard');
+  const colorAEl = document.getElementById('colorA');
+  const colorBEl = document.getElementById('colorB');
+
+  const strokeCardEl = document.getElementById('strokeCard');
+  const strokeAEl = document.getElementById('strokeA');
+  const strokeBEl = document.getElementById('strokeB');
+
+  const cornerCardEl = document.getElementById('cornerCard');
+  const cornerAEl = document.getElementById('cornerA');
+  const cornerBEl = document.getElementById('cornerB');
+
+  const fontCardEl = document.getElementById('fontCard');
+  const fontAEl = document.getElementById('fontA');
+  const fontBEl = document.getElementById('fontB');
+
+  const effectsCardEl = document.getElementById('effectsCard');
+  const effectsAEl = document.getElementById('effectsA');
+  const effectsBEl = document.getElementById('effectsB');
+
+  function round(n) {
+    return Math.round(n * 100) / 100;
+  }
+
+  function isZero(n) {
+    return Math.abs(round(n)) === 0;
+  }
+
+  function setVisible(el, visible) {
+    if (!el) return;
+    if (visible) {
+      el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+  }
+
+  function withSign(n) {
+    if (n > 0) return `+${n}`;
+    if (n < 0) return `${n}`;
+    return '0';
+  }
+
+  function fmtPx(n) {
+    return `${round(n)} px`;
+  }
+
+  function fmtPercent(n) {
+    return `${round(n * 100)}%`;
+  }
+
+  function fmtDeg(n) {
+    return `${round(n)}°`;
+  }
+
+  function fmtRatio(n) {
+    return `×${round(n)}`;
+  }
+
+  function safeRatio(base, target) {
+    if (base === 0) return null;
+    return target / base;
+  }
+
+  function showHint(reason) {
+    hintEl.textContent = reason || '请选择两个元素，面板会实时显示距离/差异。';
+    cardEl.classList.add('hidden');
+    bodyEl.classList.remove('has-selection');
+  }
+
+  function showMetrics(payload) {
+    hintEl.textContent = '';
+    cardEl.classList.remove('hidden');
+    bodyEl.classList.add('has-selection');
+
+    aNameEl.textContent = payload.a.name || payload.a.id;
+    bNameEl.textContent = payload.b.name || payload.b.id;
+
+    setVisible(distXCardEl, !isZero(payload.distance.x));
+    distXEl.textContent = fmtPx(payload.distance.x);
+    setVisible(distYCardEl, !isZero(payload.distance.y));
+    distYEl.textContent = fmtPx(payload.distance.y);
+
+    const ratioW = safeRatio(payload.a.size.width, payload.b.size.width);
+    const ratioH = safeRatio(payload.a.size.height, payload.b.size.height);
+    const ratioTextW = ratioW == null ? '—' : fmtRatio(ratioW);
+    const ratioTextH = ratioH == null ? '—' : fmtRatio(ratioH);
+    const showSize = !(isZero(payload.sizeDiff.width) && isZero(payload.sizeDiff.height));
+    setVisible(sizeCardEl, showSize);
+    sizeDiffEl.textContent = `ΔW ${ratioTextW} / ΔH ${ratioTextH}`;
+    sizeAEl.textContent = `A ${fmtPx(payload.a.size.width)} × ${fmtPx(payload.a.size.height)}`;
+    sizeBEl.textContent = `B ${fmtPx(payload.b.size.width)} × ${fmtPx(payload.b.size.height)}`;
+
+    if (payload.opacityDiff == null || payload.a.opacity == null || payload.b.opacity == null || isZero(payload.opacityDiff)) {
+      setVisible(opacityCardEl, false);
+      opacityDiffEl.textContent = '—';
+      opacityAEl.textContent = '';
+      opacityBEl.textContent = '';
+    } else {
+      setVisible(opacityCardEl, true);
+      opacityDiffEl.textContent = `Δ ${withSign(round(payload.opacityDiff * 100))}%`;
+      opacityAEl.textContent = `A ${fmtPercent(payload.a.opacity)}`;
+      opacityBEl.textContent = `B ${fmtPercent(payload.b.opacity)}`;
+    }
+
+    if (payload.rotationDiff == null || payload.a.rotation == null || payload.b.rotation == null || isZero(payload.rotationDiff)) {
+      setVisible(rotationCardEl, false);
+      rotationDiffEl.textContent = '—';
+      rotationAEl.textContent = '';
+      rotationBEl.textContent = '';
+    } else {
+      setVisible(rotationCardEl, true);
+      rotationDiffEl.textContent = `Δ ${withSign(round(payload.rotationDiff))}°`;
+      rotationAEl.textContent = `A ${fmtDeg(payload.a.rotation)}`;
+      rotationBEl.textContent = `B ${fmtDeg(payload.b.rotation)}`;
+    }
+
+    if (payload.color && payload.color.a !== payload.color.b) {
+      setVisible(colorCardEl, true);
+      colorAEl.textContent = `A ${payload.color.a}`;
+      colorBEl.textContent = `B ${payload.color.b}`;
+    } else {
+      setVisible(colorCardEl, false);
+      colorAEl.textContent = '';
+      colorBEl.textContent = '';
+    }
+
+    if (payload.stroke && payload.stroke.a !== payload.stroke.b) {
+      setVisible(strokeCardEl, true);
+      strokeAEl.textContent = `A ${payload.stroke.a}`;
+      strokeBEl.textContent = `B ${payload.stroke.b}`;
+    } else {
+      setVisible(strokeCardEl, false);
+      strokeAEl.textContent = '';
+      strokeBEl.textContent = '';
+    }
+
+    if (payload.corner && payload.corner.a !== payload.corner.b) {
+      setVisible(cornerCardEl, true);
+      cornerAEl.textContent = `A ${payload.corner.a}`;
+      cornerBEl.textContent = `B ${payload.corner.b}`;
+    } else {
+      setVisible(cornerCardEl, false);
+      cornerAEl.textContent = '';
+      cornerBEl.textContent = '';
+    }
+
+    if (payload.font && payload.font.a !== payload.font.b) {
+      setVisible(fontCardEl, true);
+      fontAEl.textContent = `A ${payload.font.a}`;
+      fontBEl.textContent = `B ${payload.font.b}`;
+    } else {
+      setVisible(fontCardEl, false);
+      fontAEl.textContent = '';
+      fontBEl.textContent = '';
+    }
+
+    if (payload.effects && payload.effects.a !== payload.effects.b) {
+      setVisible(effectsCardEl, true);
+      effectsAEl.textContent = `A ${payload.effects.a}`;
+      effectsBEl.textContent = `B ${payload.effects.b}`;
+    } else {
+      setVisible(effectsCardEl, false);
+      effectsAEl.textContent = '';
+      effectsBEl.textContent = '';
+    }
+  }
+
+  window.onmessage = (event) => {
+    const msg = event.data && event.data.pluginMessage;
+    if (!msg || msg.type !== 'metrics') return;
+
+    if (!msg.ok) {
+      showHint(msg.reason);
+      return;
+    }
+
+    showMetrics(msg);
+  };
+
+</script>
